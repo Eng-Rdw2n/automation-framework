@@ -6,6 +6,7 @@
   },
   {
     "type": "wrongCombination",
+    "caseNumber": 1,
     "description": "Reject login with an incorrect password",
     "userId": "standardUser",
     "password": "WrongPassword",
@@ -13,6 +14,7 @@
   },
   {
     "type": "wrongCombination",
+    "caseNumber": 2,
     "description": "Reject login with an incorrect email",
     "userId": "standardUser",
     "email": "wrongemail@example.com",
@@ -20,6 +22,7 @@
   },
   {
     "type": "emptyField",
+    "caseNumber": 1,
     "description": "Reject login without an email",
     "userId": "standardUser",
     "email": "",
@@ -27,6 +30,7 @@
   },
   {
     "type": "emptyField",
+    "caseNumber": 2,
     "description": "Reject login without a password",
     "userId": "standardUser",
     "password": "",

@@ -335,7 +335,7 @@ The thread count can be increased when the test runner has enough CPU and memory
 
 ### CI and Stakeholder Reporting Flow
 
-The workflow runs smoke on pushes to `main`, same-repository pull requests, and every Monday morning in the UAE. Manual runs can choose smoke or full regression; the latter runs API and UI tests in one report. The workflow preserves raw evidence, generates an Allure report even when tests fail, and publishes it on GitHub Pages. Runs on `main` keep separate Allure history branches for smoke and full regression so their trends do not mix. With mail secrets configured, it sends an email every second scheduled Monday or when **Send a test email after this manual run** is selected. Pushes do not send email. Fork pull requests cannot access test account secrets and are skipped. See [CI reports and notifications](docs/ci-reporting.md) for setup and limits. The new history storage and email delivery still need a live run on GitHub.
+The workflow runs smoke on pushes to `main`, same-repository pull requests, and every Monday morning in the UAE. Manual runs can choose smoke or full regression; the latter runs API and UI tests in one report. The workflow preserves raw evidence, generates an Allure report even when tests fail, and publishes it on GitHub Pages. Runs on `main` keep separate Allure history branches for smoke and full regression so their trends do not mix. With mail secrets configured, it sends an email every second scheduled Monday or when **Send a test email after this manual run** is selected. Pushes do not send email. Fork pull requests cannot access test account secrets and are skipped. See [CI reports and notifications](docs/ci-reporting.md) for setup and limits.
 
 ## 6. Setup, Configuration, and Execution
 
@@ -464,7 +464,6 @@ Until that evidence is captured, the commands in the previous section are the re
 ## 8. Future Work
 
 - Schedule full regression in CI when the public test site can run it reliably.
-- Verify the new Allure history branch and stakeholder email delivery in a live CI run.
 - Add containerized Firefox execution or Selenium Grid only when Docker-based cross-browser coverage is required.
 - Add another environment only when its configuration and environment-specific test data are available.
 
