@@ -23,6 +23,7 @@ public class RetryAnalyzer implements IRetryAnalyzer {
     private final String backoffPageText = ConfigReader.getInstance().getRetryBackoffPageText();
     private final int backoffSeconds = ConfigReader.getInstance().getRetryBackoffSeconds();
     private final AtomicInteger retryAttempts = new AtomicInteger();
+    private boolean overloadRecoveryUsed;
 
     @Override
     public boolean retry(ITestResult result) {
@@ -32,14 +33,20 @@ public class RetryAnalyzer implements IRetryAnalyzer {
         }
 
         int attempt = retryAttempts.incrementAndGet();
-        boolean willRetry = attempt <= maxRetries;
+        boolean overload = isOverloadPageVisible();
+        boolean extraOverloadRetry = attempt > maxRetries && overload && !overloadRecoveryUsed;
+        boolean willRetry = attempt <= maxRetries || extraOverloadRetry;
 
         if (willRetry) {
-            if (!waitIfOverloadPageVisible()) {
+            if (extraOverloadRetry) {
+                overloadRecoveryUsed = true;
+            }
+            if (overload && !waitForOverloadPage()) {
                 return false;
             }
-            log.warn("[Retry] {} | scheduling retry {}/{}",
-                    result.getMethod().getQualifiedName(), attempt, maxRetries);
+            log.warn("[Retry] {} | scheduling retry {}{}",
+                    result.getMethod().getQualifiedName(), attempt,
+                    extraOverloadRetry ? " (one overload recovery attempt)" : "/" + maxRetries);
         } else {
             log.warn("[Retry] {} | retry limit reached ({}) | no further retry",
                     result.getMethod().getQualifiedName(), maxRetries);
@@ -47,21 +54,21 @@ public class RetryAnalyzer implements IRetryAnalyzer {
         return willRetry;
     }
 
-    private boolean waitIfOverloadPageVisible() {
+    private boolean isOverloadPageVisible() {
         if (backoffSeconds <= 0 || backoffPageText.isBlank() || !DriverFactory.isDriverActive()) {
-            return true;
+            return false;
         }
 
         try {
             String pageSource = DriverFactory.getDriver().getPageSource();
-            if (!pageSource.toLowerCase(Locale.ROOT).contains(backoffPageText.toLowerCase(Locale.ROOT))) {
-                return true;
-            }
+            return pageSource.toLowerCase(Locale.ROOT).contains(backoffPageText.toLowerCase(Locale.ROOT));
         } catch (WebDriverException exception) {
             log.debug("[Retry] Could not inspect the current page for the configured overload message", exception);
-            return true;
+            return false;
         }
+    }
 
+    private boolean waitForOverloadPage() {
         log.warn("[Retry] Overload page detected; waiting {} seconds before the next attempt", backoffSeconds);
         try {
             TimeUnit.SECONDS.sleep(backoffSeconds);

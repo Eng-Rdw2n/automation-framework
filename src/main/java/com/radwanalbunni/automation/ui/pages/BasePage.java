@@ -44,7 +44,7 @@ public class BasePage {
                 }
                 log.warn("[UI WARN] Stale element -> {} (retrying click once)", locator);
             } catch (ElementClickInterceptedException e) {
-                if (attempt == 1 && overlays.closeIfPresent()) {
+                if (attempt == 1 && overlays.closeBlockingAd(locator)) {
                     log.info("[UI RETRY] Overlay closed; retrying click once -> {}", locator);
                     continue;
                 }

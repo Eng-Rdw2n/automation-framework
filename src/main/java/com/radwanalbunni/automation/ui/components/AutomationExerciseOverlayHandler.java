@@ -21,11 +21,44 @@ public final class AutomationExerciseOverlayHandler {
                     + "//*[self::button or self::a][normalize-space()='Close']");
     private static final By AD_CLOSE = By.xpath("//*[normalize-space()='Close' and not(*)]");
     private static final By GOOGLE_SURVEY = By.xpath("//*[contains(normalize-space(), 'Powered by Google')]");
+    private static final By FULL_SCREEN_GOOGLE_AD = By.cssSelector(
+            "iframe[id^='aswift_'][title='Advertisement'][src*='googleads.g.doubleclick.net']");
 
     private final WebDriver driver;
 
     public AutomationExerciseOverlayHandler(WebDriver driver) {
         this.driver = driver;
+    }
+
+    public boolean closeBlockingAd(By target) {
+        try {
+            WebElement element = driver.findElement(target);
+            WebElement blocker = (WebElement) ((JavascriptExecutor) driver).executeScript(
+                    "const r = arguments[0].getBoundingClientRect();"
+                            + "return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);",
+                    element);
+            if (blocker != null && !blocker.equals(element)) {
+                String tag = blocker.getTagName();
+                String title = blocker.getAttribute("title");
+                log.info("[Overlay] Click blocker: tag={} title={}", tag, title);
+                if ("iframe".equalsIgnoreCase(tag) && isKnownAdFrame(blocker)) {
+                    ((JavascriptExecutor) driver).executeScript("arguments[0].remove();", blocker);
+                    log.warn("[Overlay] Removed verified external ad frame blocking {}", target);
+                    return true;
+                }
+            }
+        } catch (WebDriverException exception) {
+            log.debug("[Overlay] Could not inspect click blocker for {}", target, exception);
+        }
+        return closeIfPresent();
+    }
+
+    private boolean isKnownAdFrame(WebElement frame) {
+        String source = frame.getAttribute("src");
+        String title = frame.getAttribute("title");
+        return "Advertisement".equalsIgnoreCase(title)
+                && source != null
+                && (source.contains("doubleclick.net/") || source.contains("googlesyndication.com/"));
     }
 
     public boolean closeIfPresent() {
@@ -41,6 +74,15 @@ public final class AutomationExerciseOverlayHandler {
                         && bounds.getX() >= driver.manage().window().getSize().getWidth() / 2
                         && bounds.getY() <= driver.manage().window().getSize().getHeight() / 3) {
                     return close(close, "advertisement overlay");
+                }
+            }
+            if (driver.getCurrentUrl().contains("#google_vignette")) {
+                for (WebElement frame : driver.findElements(FULL_SCREEN_GOOGLE_AD)) {
+                    if (frame.isDisplayed() && coversViewport(frame)) {
+                        log.warn("[Overlay] Full-screen Google vignette detected; removing its ad frame");
+                        ((JavascriptExecutor) driver).executeScript("arguments[0].remove();", frame);
+                        return true;
+                    }
                 }
             }
             for (WebElement frame : driver.findElements(By.tagName("iframe"))) {
@@ -64,6 +106,12 @@ public final class AutomationExerciseOverlayHandler {
         }
         log.info("[Overlay] No known overlay found");
         return false;
+    }
+
+    private boolean coversViewport(WebElement frame) {
+        Rectangle bounds = frame.getRect();
+        return bounds.getWidth() >= driver.manage().window().getSize().getWidth() * 0.9
+                && bounds.getHeight() >= driver.manage().window().getSize().getHeight() * 0.9;
     }
 
     private boolean close(WebElement button, String kind) {
