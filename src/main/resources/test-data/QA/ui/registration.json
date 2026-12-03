@@ -28,7 +28,7 @@
     "type": "duplicateEmail",
     "description": "Reject registration with an existing email",
     "name": "John Doe",
-    "email": "example@automatedTest.com",
+    "userId": "standardUser",
     "expectedResult": "Email Address already exist!"
   },
   {

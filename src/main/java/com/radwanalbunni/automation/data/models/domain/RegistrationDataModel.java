@@ -1,6 +1,9 @@
 package com.radwanalbunni.automation.data.models.domain;
 
-public class RegistrationDataModel extends TestDataModel {
+import com.radwanalbunni.automation.data.ReferenceDataStore;
+import com.radwanalbunni.automation.data.ResolvableTestData;
+
+public class RegistrationDataModel extends TestDataModel implements ResolvableTestData {
 
     private String expectedResult;
     private String expectedDeletionResult;
@@ -18,6 +21,7 @@ public class RegistrationDataModel extends TestDataModel {
     private String name;
     private String updatedName;
     private String email;
+    private String userId;
     private String password;
     private String invalidPassword;
 
@@ -161,6 +165,21 @@ public class RegistrationDataModel extends TestDataModel {
 
     public void setEmail(String email) {
         this.email = email;
+    }
+
+    public String getUserId() {
+        return userId;
+    }
+
+    public void setUserId(String userId) {
+        this.userId = userId;
+    }
+
+    @Override
+    public void resolveReferences(ReferenceDataStore references) {
+        if (userId != null) {
+            email = references.user(userId).getEmail();
+        }
     }
 
     public String getPassword() {

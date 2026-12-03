@@ -3,6 +3,8 @@ package com.radwanalbunni.automation.ui.pages;
 import com.radwanalbunni.automation.data.models.domain.ProductDataModel;
 import io.qameta.allure.Step;
 import org.openqa.selenium.By;
+import org.openqa.selenium.JavascriptExecutor;
+import org.openqa.selenium.WebElement;
 
 import java.util.List;
 
@@ -22,7 +24,13 @@ public class CartPage extends BasePage {
 
     @Step("Get login-required checkout message")
     public String getLoginRequiredMessage() {
-        return getText(LOGIN_MODAL_MESSAGE);
+        WebElement message = waitUtils.waitForVisibility(LOGIN_MODAL_MESSAGE);
+        return ((String) ((JavascriptExecutor) driver).executeScript(
+                "return Array.from(arguments[0].childNodes)"
+                        + ".filter(node => node.nodeType === Node.TEXT_NODE)"
+                        + ".map(node => node.textContent).join('').trim();",
+                message
+        )).replaceAll("\\s+", " ");
     }
 
     @Step("Delete selected products from cart")
