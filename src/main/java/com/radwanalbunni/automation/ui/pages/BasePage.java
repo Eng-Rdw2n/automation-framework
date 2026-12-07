@@ -12,6 +12,7 @@ import org.openqa.selenium.support.ui.Select;
 import java.net.URISyntaxException;
 import java.net.URL;
 import java.nio.file.Paths;
+import java.util.Locale;
 
 public class BasePage {
 
@@ -164,7 +165,24 @@ public class BasePage {
             log.info("[UI CHECK] Displayed -> {}", locator);
             return true;
         } catch (TimeoutException | NoSuchElementException exception) {
+            if (isOverloadPageVisible()) {
+                throw new TimeoutException("Site overload page appeared while checking " + locator, exception);
+            }
             log.warn("[UI CHECK] NOT displayed -> {}", locator);
+            return false;
+        }
+    }
+
+    private boolean isOverloadPageVisible() {
+        String marker = ConfigReader.getInstance().getRetryBackoffPageText();
+        if (marker.isBlank()) {
+            return false;
+        }
+        try {
+            return driver.getPageSource().toLowerCase(Locale.ROOT)
+                    .contains(marker.toLowerCase(Locale.ROOT));
+        } catch (WebDriverException exception) {
+            log.debug("[UI CHECK] Could not inspect the page for overload", exception);
             return false;
         }
     }

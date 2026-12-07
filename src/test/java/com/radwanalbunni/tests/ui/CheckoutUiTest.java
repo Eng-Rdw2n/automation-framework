@@ -17,6 +17,7 @@ import io.qameta.allure.Story;
 import io.qameta.allure.Severity;
 import io.qameta.allure.SeverityLevel;
 import org.testng.ITestResult;
+import org.testng.SkipException;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.Test;
@@ -67,7 +68,7 @@ public class CheckoutUiTest extends UiBaseTest {
     @TestDataFile("ui/checkout")
     @Test(groups = {"smoke", "requiresAccount"}, dataProvider = "data", dataProviderClass = GenericDataProvider.class)
     public void testOrderPlacedSuccessfully(CheckoutDataModel data) {
-        CheckoutPage checkoutPage = new CheckoutFlow().placeOrder(testUser, data);
+        CheckoutPage checkoutPage = new CheckoutFlow().placeOrder(requireTestUser(), data);
 
         UiAssertions.assertTextEquals(
                 checkoutPage.getOrderSuccessMessage(),
@@ -81,7 +82,7 @@ public class CheckoutUiTest extends UiBaseTest {
     @TestDataFile("ui/checkout")
     @Test(groups = "requiresAccount", dataProvider = "data", dataProviderClass = GenericDataProvider.class)
     public void testInvoiceDownloadAfterOrder(CheckoutDataModel data) {
-        CheckoutPage checkoutPage = new CheckoutFlow().placeOrder(testUser, data);
+        CheckoutPage checkoutPage = new CheckoutFlow().placeOrder(requireTestUser(), data);
         checkoutPage.clickDownloadInvoiceButton();
         Path invoiceFile = DownloadUtils.waitForTextFile();
 
@@ -102,7 +103,7 @@ public class CheckoutUiTest extends UiBaseTest {
     @TestDataFile("ui/checkout")
     @Test(groups = "requiresAccount", dataProvider = "data", dataProviderClass = GenericDataProvider.class)
     public void testPaymentRequiresDetails(CheckoutDataModel data) {
-        CheckoutPage checkoutPage = new CheckoutFlow().reachPaymentPage(testUser, data);
+        CheckoutPage checkoutPage = new CheckoutFlow().reachPaymentPage(requireTestUser(), data);
         checkoutPage.submitEmptyPaymentDetails();
 
         UiAssertions.assertTextEquals(
@@ -117,7 +118,7 @@ public class CheckoutUiTest extends UiBaseTest {
     @TestDataFile("ui/checkout")
     @Test(groups = "requiresAccount", dataProvider = "data", dataProviderClass = GenericDataProvider.class)
     public void testPaymentRequiresCardNumber(CheckoutDataModel data) {
-        CheckoutPage checkoutPage = new CheckoutFlow().reachPaymentPage(testUser, data);
+        CheckoutPage checkoutPage = new CheckoutFlow().reachPaymentPage(requireTestUser(), data);
         checkoutPage.fillPaymentDetails(data.getPaymentCard());
 
         UiAssertions.assertTextEquals(
@@ -132,7 +133,7 @@ public class CheckoutUiTest extends UiBaseTest {
     @TestDataFile("ui/checkout")
     @Test(groups = "requiresAccount", dataProvider = "data", dataProviderClass = GenericDataProvider.class)
     public void testPaymentRequiresCvv(CheckoutDataModel data) {
-        CheckoutPage checkoutPage = new CheckoutFlow().reachPaymentPage(testUser, data);
+        CheckoutPage checkoutPage = new CheckoutFlow().reachPaymentPage(requireTestUser(), data);
         checkoutPage.fillPaymentDetails(data.getPaymentCard());
 
         UiAssertions.assertTextEquals(
@@ -142,4 +143,10 @@ public class CheckoutUiTest extends UiBaseTest {
         );
     }
 
+    private UserDataModel requireTestUser() {
+        if (testUser == null) {
+            throw new SkipException("Isolated test account setup did not complete");
+        }
+        return testUser;
+    }
 }

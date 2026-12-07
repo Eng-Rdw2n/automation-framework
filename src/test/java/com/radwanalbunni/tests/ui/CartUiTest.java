@@ -19,6 +19,7 @@ import io.qameta.allure.Story;
 import io.qameta.allure.Severity;
 import io.qameta.allure.SeverityLevel;
 import org.testng.ITestResult;
+import org.testng.SkipException;
 import org.testng.annotations.Test;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeMethod;
@@ -64,7 +65,7 @@ public class CartUiTest extends UiBaseTest {
         Header header = new Header();
         header.navigateToLoginSignup();
         AccountPage accountPage = new AccountPage();
-        accountPage.login(testUser);
+        accountPage.login(requireTestUser());
         header.navigateToProducts();
         ProductsPage productsPage = new ProductsPage();
         productsPage.addToCartWithQuantities(data.getProducts(), data.getQuantities());
@@ -89,7 +90,7 @@ public class CartUiTest extends UiBaseTest {
         CartPage cartPage = new CartPage();
 
         header.navigateToLoginSignup();
-        accountPage.login(testUser);
+        accountPage.login(requireTestUser());
         header.navigateToProducts();
         productsPage.addToCartWithQuantities(data.getProducts(), data.getQuantities());
         header.navigateToCart();
@@ -123,5 +124,10 @@ public class CartUiTest extends UiBaseTest {
         );
     }
 
-
+    private UserDataModel requireTestUser() {
+        if (testUser == null) {
+            throw new SkipException("Isolated test account setup did not complete");
+        }
+        return testUser;
+    }
 }

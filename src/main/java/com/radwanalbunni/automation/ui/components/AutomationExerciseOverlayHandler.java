@@ -42,9 +42,8 @@ public final class AutomationExerciseOverlayHandler {
                 String title = blocker.getAttribute("title");
                 log.info("[Overlay] Click blocker: tag={} title={}", tag, title);
                 if ("iframe".equalsIgnoreCase(tag) && isKnownAdFrame(blocker)) {
-                    ((JavascriptExecutor) driver).executeScript("arguments[0].remove();", blocker);
-                    log.warn("[Overlay] Removed verified external ad frame blocking {}", target);
-                    return true;
+                    removeKnownAdFrame(blocker);
+                    return waitUntilUnblocked(target);
                 }
             }
         } catch (WebDriverException exception) {
@@ -79,8 +78,8 @@ public final class AutomationExerciseOverlayHandler {
             if (driver.getCurrentUrl().contains("#google_vignette")) {
                 for (WebElement frame : driver.findElements(FULL_SCREEN_GOOGLE_AD)) {
                     if (frame.isDisplayed() && coversViewport(frame)) {
-                        log.warn("[Overlay] Full-screen Google vignette detected; removing its ad frame");
-                        ((JavascriptExecutor) driver).executeScript("arguments[0].remove();", frame);
+                        log.warn("[Overlay] Full-screen Google vignette detected");
+                        removeKnownAdFrame(frame);
                         return true;
                     }
                 }
@@ -112,6 +111,39 @@ public final class AutomationExerciseOverlayHandler {
         Rectangle bounds = frame.getRect();
         return bounds.getWidth() >= driver.manage().window().getSize().getWidth() * 0.9
                 && bounds.getHeight() >= driver.manage().window().getSize().getHeight() * 0.9;
+    }
+
+    private void removeKnownAdFrame(WebElement frame) {
+        String frameId = frame.getAttribute("id");
+        if (frameId != null && frameId.matches("aswift_\\d+")) {
+            for (WebElement host : driver.findElements(By.id(frameId + "_host"))) {
+                boolean containsFrame = Boolean.TRUE.equals(((JavascriptExecutor) driver).executeScript(
+                        "return arguments[0].contains(arguments[1]);", host, frame));
+                if (containsFrame) {
+                    ((JavascriptExecutor) driver).executeScript("arguments[0].remove();", host);
+                    log.warn("[Overlay] Removed verified external ad host {}", frameId + "_host");
+                    return;
+                }
+            }
+        }
+        ((JavascriptExecutor) driver).executeScript("arguments[0].remove();", frame);
+        log.warn("[Overlay] Removed verified external ad frame {}", frameId);
+    }
+
+    private boolean waitUntilUnblocked(By target) {
+        try {
+            return new WebDriverWait(driver, Duration.ofSeconds(2)).until(d -> {
+                WebElement element = d.findElement(target);
+                return Boolean.TRUE.equals(((JavascriptExecutor) d).executeScript(
+                        "const r = arguments[0].getBoundingClientRect();"
+                                + "const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);"
+                                + "return top === arguments[0] || arguments[0].contains(top);",
+                        element));
+            });
+        } catch (WebDriverException exception) {
+            log.warn("[Overlay] Target is still blocked after removing the ad: {}", target);
+            return false;
+        }
     }
 
     private boolean close(WebElement button, String kind) {
