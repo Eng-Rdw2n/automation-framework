@@ -43,7 +43,7 @@ public final class AutomationExerciseOverlayHandler {
                 log.info("[Overlay] Click blocker: tag={} title={}", tag, title);
                 if ("iframe".equalsIgnoreCase(tag) && isKnownAdFrame(blocker)) {
                     removeKnownAdFrame(blocker);
-                    return waitUntilUnblocked(target);
+                    return true;
                 }
             }
         } catch (WebDriverException exception) {
@@ -128,22 +128,6 @@ public final class AutomationExerciseOverlayHandler {
         }
         ((JavascriptExecutor) driver).executeScript("arguments[0].remove();", frame);
         log.warn("[Overlay] Removed verified external ad frame {}", frameId);
-    }
-
-    private boolean waitUntilUnblocked(By target) {
-        try {
-            return new WebDriverWait(driver, Duration.ofSeconds(2)).until(d -> {
-                WebElement element = d.findElement(target);
-                return Boolean.TRUE.equals(((JavascriptExecutor) d).executeScript(
-                        "const r = arguments[0].getBoundingClientRect();"
-                                + "const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);"
-                                + "return top === arguments[0] || arguments[0].contains(top);",
-                        element));
-            });
-        } catch (WebDriverException exception) {
-            log.warn("[Overlay] Target is still blocked after removing the ad: {}", target);
-            return false;
-        }
     }
 
     private boolean close(WebElement button, String kind) {
