@@ -7,6 +7,9 @@ import java.util.function.BiConsumer;
 public class ResponseParser {
 
     public static <T> T parse(Response response, Class<T> clazz, BiConsumer<T, Integer> setHttpStatus) {
+        if (response.getStatusCode() == 503) {
+            throw new ServiceUnavailableException();
+        }
         String json = extractJson(response);
         T body = JsonPath.from(json).getObject("", clazz);
         setHttpStatus.accept(body, response.getStatusCode());

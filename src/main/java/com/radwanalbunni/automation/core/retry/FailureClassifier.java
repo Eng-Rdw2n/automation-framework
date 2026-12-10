@@ -1,5 +1,7 @@
 package com.radwanalbunni.automation.core.retry;
 
+import com.radwanalbunni.automation.api.ServiceUnavailableException;
+
 import org.openqa.selenium.ElementClickInterceptedException;
 import org.openqa.selenium.InvalidArgumentException;
 import org.openqa.selenium.InvalidSelectorException;
@@ -25,6 +27,10 @@ public final class FailureClassifier {
 
     public FailureType classify(Throwable throwable) {
         for (Throwable current = throwable; current != null; current = current.getCause()) {
+            if (current instanceof ServiceUnavailableException) {
+                // Account recovery is bounded at the fixture layer; do not replay API mutations here.
+                return FailureType.NON_RETRYABLE_INFRASTRUCTURE;
+            }
             if (current instanceof AssertionError) {
                 return FailureType.ASSERTION_FAILURE;
             }

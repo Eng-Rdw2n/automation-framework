@@ -108,12 +108,19 @@ public final class AutomationExerciseOverlayHandler {
     }
 
     private boolean coversViewport(WebElement frame) {
-        Rectangle bounds = frame.getRect();
-        return bounds.getWidth() >= driver.manage().window().getSize().getWidth() * 0.9
-                && bounds.getHeight() >= driver.manage().window().getSize().getHeight() * 0.9;
+        return Boolean.TRUE.equals(((JavascriptExecutor) driver).executeScript(
+                "const r = arguments[0].getBoundingClientRect();"
+                        + "return r.width >= innerWidth * 0.9 && r.height >= innerHeight * 0.9;", frame));
     }
 
     private void removeKnownAdFrame(WebElement frame) {
+        WebElement cover = (WebElement) ((JavascriptExecutor) driver).executeScript(
+                "return arguments[0].closest('ins.adsbygoogle[data-vignette-loaded=\"true\"]');", frame);
+        if (cover != null && coversViewport(cover)) {
+            ((JavascriptExecutor) driver).executeScript("arguments[0].remove();", cover);
+            log.warn("[Overlay] Removed verified full-screen advertisement cover");
+            return;
+        }
         String frameId = frame.getAttribute("id");
         if (frameId != null && frameId.matches("aswift_\\d+")) {
             for (WebElement host : driver.findElements(By.id(frameId + "_host"))) {
