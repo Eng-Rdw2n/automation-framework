@@ -12,15 +12,15 @@ The public [Automation Exercise](https://automationexercise.com) e-commerce sand
 
 The framework provides the following capabilities:
 
-- **Data-driven tests:** scenario data is stored in JSON and supplied through one generic TestNG data provider. Shared users, products, and payment cards reduce repeated data. Unique test values and isolated accounts help prevent tests from interfering with one another.
-- **Separate UI and API layers:** UI tests use Page Objects, reusable components, and checkout flows. API tests use REST Assured clients and typed response models; tests explicitly verify both the HTTP status and the application-level `responseCode`.
-- **Browser and environment configuration:** Chrome and Firefox are supported. QA is the active environment; the configuration and data layout provide a path for adding another environment later.
-- **Controlled parallel execution:** TestNG suites select which tests run together and apply conservative thread limits. Each UI thread receives its own WebDriver instance and download folder.
-- **Isolated test data:** tests that modify account, cart, or order state use temporary users created and removed through API setup and cleanup.
-- **Failure handling and evidence:** retry rules distinguish known temporary failures from assertions, locator problems, permanent browser errors, and test-code errors. Allure displays retry attempts; logs, screenshots, and failure details are attached as evidence.
-- **Readable test output:** Log4j2 records test and framework activity, while shared UI and API assertion helpers provide consistent failure messages.
-- **Containerized execution:** Docker runs headless suites with Chromium, giving contributors a consistent execution environment without requiring a local browser installation.
-- **Multiple suite levels:** smoke, UI regression, API regression, and framework-validation suites serve different execution and demonstration purposes.
+- **Data-driven tests:** JSON scenarios use one TestNG provider. Shared data and generated values reduce repetition.
+- **Separate UI and API layers:** Page Objects and flows cover the UI; REST Assured clients and typed models cover the API. Tests check HTTP status and body `responseCode` separately.
+- **Browser and environment configuration:** Chrome and Firefox are supported. QA is active, with a structure for adding other environments.
+- **Controlled parallel execution:** Suites limit concurrency; each UI thread owns its browser and download folder.
+- **Isolated test data:** Stateful tests create and clean up temporary accounts through the API.
+- **Failure handling and evidence:** Selective retries handle temporary failures. Allure shows attempts, screenshots, logs, and failure details.
+- **Readable test output:** Log4j2 and shared UI/API assertions make failures easier to diagnose.
+- **Containerized execution:** Docker runs headless Chromium suites in a consistent environment.
+- **Multiple suite levels:** Smoke, UI regression, API regression, and framework validation have distinct purposes.
 
 ## 3. From System Analysis to Automation
 
@@ -105,9 +105,12 @@ The framework separates UI and API concerns while sharing configuration, data pr
 ├── README.md
 ├── docs/
 │   ├── bug-reports/
-│   │   ├── OBS-001-guest-sees-account-deleted-message.md
 │   │   ├── BUG-002-guest-can-open-checkout-page.md
-│   │   └── bug-report-template.md
+│   │   ├── OBS-001-guest-sees-account-deleted-message.md
+│   │   ├── bug-report-template.md
+│   │   └── evidence/
+│   │       ├── BUG-002-empty-checkout.png
+│   │       └── BUG-002-order-confirmation.png
 │   ├── ci-reporting.md
 │   ├── images/use-case-diagram.png
 │   ├── system-analysis.md
@@ -124,7 +127,8 @@ The framework separates UI and API concerns while sharing configuration, data pr
 │   │   │   │   └── ProductClient.java
 │   │   │   ├── endpoints/Endpoints.java
 │   │   │   ├── specs/RequestSpecs.java
-│   │   │   └── ResponseParser.java
+│   │   │   ├── ResponseParser.java
+│   │   │   └── ServiceUnavailableException.java
 │   │   ├── assertions/
 │   │   │   ├── ApiAssertions.java
 │   │   │   └── UiAssertions.java
@@ -185,6 +189,7 @@ The framework separates UI and API concerns while sharing configuration, data pr
 │   │   │   └── TestDataLoader.java
 │   │   └── ui/
 │   │       ├── components/
+│   │       │   ├── AutomationExerciseOverlayHandler.java
 │   │       │   ├── Footer.java
 │   │       │   └── Header.java
 │   │       ├── flows/CheckoutFlow.java
@@ -254,7 +259,7 @@ The framework separates UI and API concerns while sharing configuration, data pr
 
 ### Retry, Failure Classification, and Evidence
 
-Each failed attempt passes through `FailureClassifier`. `RetryAnalyzer` retries only known temporary failures—timeouts, stale elements, intercepted clicks, socket timeouts, and connection failures—up to the configured limit. If the current page contains the configured overload message, it waits briefly before retrying; other retries remain immediate. Assertions, missing elements, invalid selectors or arguments, session failures, generic WebDriver failures, and test-code errors stop without retrying. The Allure TestNG integration records the attempts and displays them in the test's Retries tab. When a test finally fails, `TestListener` attaches the failure type, test log, and—when a browser is active—a screenshot.
+Each failed attempt passes through `FailureClassifier`. `RetryAnalyzer` retries only known temporary failures—timeouts, stale elements, intercepted clicks, socket timeouts, and connection failures—up to the configured limit, with the bounded overload exception described below. Assertions, missing elements, invalid selectors or arguments, session failures, generic WebDriver failures, and test-code errors stop without retrying. The Allure TestNG integration records the attempts and displays them in the test's Retries tab. When a test finally fails, `TestListener` attaches the failure type, test log, and—when a browser is active—a screenshot.
 
 ```text
                     ┌────────────────────┐
@@ -281,9 +286,13 @@ Each failed attempt passes through `FailureClassifier`. `RetryAnalyzer` retries 
                  Screenshot + log attached; Allure displays retries
 ```
 
-Because the target site occasionally displays a `queue full` page under load, `RetryAnalyzer` waits for the configured delay before an allowed retry when that page is visible. Otherwise, it retries immediately. The overload page does not make a failure retryable by itself.
-
 The browser is closed by `UiBaseTest` after the listener has had a chance to capture the failure state.
+
+#### Challenges Encountered on the Demo Website
+
+During CI runs, the demo website intermittently returned overload pages and HTTP 503 responses, while full-screen ads blocked UI actions. I added bounded recovery for temporary outages and a configurable, site-specific overlay handler. CI logs confirmed successful ad removal and recovery in subsequent runs. Persistent outages remain visible as failures or explicit cleanup warnings.
+
+The reusable framework provides browser isolation, reporting, and retry controls. Website-specific behavior is configured separately. Selected safe API requests retry once after 30 seconds; temporary account operations check account state before retrying. Eligible UI retries wait 30 seconds when an overload page is detected, with one extra recovery attempt after the normal retry limit. Unconfirmed account deletion is reported as a cleanup warning without changing the test result.
 
 ### Test Data Flow
 
@@ -335,7 +344,16 @@ The thread count can be increased when the test runner has enough CPU and memory
 
 ### CI and Stakeholder Reporting Flow
 
-The workflow runs smoke on pushes to `main`, same-repository pull requests, and every Monday morning in the UAE. Manual runs can choose smoke or full regression; the latter runs API and UI tests in one report. The workflow preserves raw evidence, generates an Allure report even when tests fail, and publishes it on GitHub Pages. Runs on `main` keep separate Allure history branches for smoke and full regression so their trends do not mix. With mail secrets configured, it sends an email every second scheduled Monday or when **Send a test email after this manual run** is selected. Pushes do not send email. Fork pull requests cannot access test account secrets and are skipped. See [CI reports and notifications](docs/ci-reporting.md) for setup and limits.
+```text
+┌─────────────────────┐    ┌───────────────────┐    ┌──────────────────────────┐    ┌──────────────────────────────┐
+│ Push / manual /     │ →  │ Run tests +       │ →  │ Publish report +         │ →  │ Email stakeholders when      │
+│ weekly schedule     │    │ generate report   │    │ save history in parallel │    │ scheduled or requested       │
+└─────────────────────┘    └───────────────────┘    └──────────────────────────┘    └──────────────────────────────┘
+```
+
+Code pushes and same-repository pull requests run smoke tests; a manual run lets the team choose smoke or full regression. The weekly scheduled smoke run keeps a recent result available for regular team review. When test results exist, Allure generates a report even if tests fail; runs on `main` publish it and retain separate history for each suite. A summary email goes to stakeholders every second scheduled Monday or when requested manually. Pushes do not send email, and fork pull requests are skipped. See [CI reports and notifications](docs/ci-reporting.md) for setup and limits.
+
+For GitHub Actions, set `TEST_STANDARD_USER_EMAIL` and `TEST_STANDARD_USER_PASSWORD` as repository secrets under **Settings → Secrets and variables → Actions**. The framework creates separate temporary accounts for stateful tests.
 
 ## 6. Setup, Configuration, and Execution
 
@@ -364,6 +382,8 @@ Check the console and `target/logs` for retry and test logs. In Allure, check th
 ### Run Locally
 
 Prerequisites: Java 21, Maven, and Chrome or Firefox. Docker is optional.
+
+#### Test Account Credentials
 
 Tests that use the fixed `standardUser` account read `TEST_STANDARD_USER_EMAIL` and `TEST_STANDARD_USER_PASSWORD` from the test process environment. Create a local `.env.local` file with these two names and your own values; the file is ignored by Git. In IntelliJ, open **Run → Edit Configurations**, select the TestNG or Maven configuration used to run the suite, and choose `.env.local` in **Environment variables → Browse for .env files and scripts**. Keep that configuration private. For terminal runs in zsh, run `set -a; source .env.local; set +a` before the Maven commands below. Do not put credentials in JSON, Maven arguments, or a committed file.
 
@@ -466,7 +486,3 @@ Until that evidence is captured, the commands in the previous section are the re
 - Schedule full regression in CI when the public test site can run it reliably.
 - Add containerized Firefox execution or Selenium Grid only when Docker-based cross-browser coverage is required.
 - Add another environment only when its configuration and environment-specific test data are available.
-
-## Notes
-
-The framework targets a public sandbox. For GitHub Actions, add `TEST_STANDARD_USER_EMAIL` and `TEST_STANDARD_USER_PASSWORD` as repository secrets under **Settings → Secrets and variables → Actions**. Generated test accounts are created separately by the framework.

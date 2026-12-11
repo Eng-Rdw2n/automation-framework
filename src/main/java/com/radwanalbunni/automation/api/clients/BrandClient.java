@@ -12,12 +12,12 @@ public class BrandClient extends ApiClientBase {
     public BrandsResponse getAllBrands() {
         log.info("[API] Get all brands");
         AllureAttachments.attachText("Request", "GET /api/brandsList");
-        return ResponseParser.parse(get(RequestSpecs.getSpec(), Endpoints.GET_ALL_BRANDS), BrandsResponse.class, BrandsResponse::setHttpStatus);
+        return ResponseParser.parse(retrySafeRequest(() -> get(RequestSpecs.getSpec(), Endpoints.GET_ALL_BRANDS)), BrandsResponse.class, BrandsResponse::setHttpStatus);
     }
 
     public ApiMessageResponse putToBrands() {
         log.info("[API] Reject unsupported PUT to brands");
         AllureAttachments.attachText("Request", "PUT /api/brandsList");
-        return ResponseParser.parse(put(RequestSpecs.getSpec(), Endpoints.GET_ALL_BRANDS), ApiMessageResponse.class, ApiMessageResponse::setHttpStatus);
+        return ResponseParser.parse(retrySafeRequest(() -> put(RequestSpecs.getSpec(), Endpoints.GET_ALL_BRANDS)), ApiMessageResponse.class, ApiMessageResponse::setHttpStatus);
     }
 }

@@ -56,6 +56,10 @@ public class ConfigReader {
         return Integer.parseInt(props.getProperty("retry.maxRetries", "2"));
     }
 
+    public String getOverlayHandler() {
+        return props.getProperty("ui.overlayHandler", "none").trim().toLowerCase(Locale.ROOT);
+    }
+
     public String getRetryBackoffPageText() {
         return props.getProperty("retry.backoffPageText", "").trim();
     }

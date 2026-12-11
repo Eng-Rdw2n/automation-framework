@@ -2,7 +2,7 @@ package com.radwanalbunni.automation.ui.pages;
 
 import com.radwanalbunni.automation.core.config.ConfigReader;
 import com.radwanalbunni.automation.core.driver.DriverFactory;
-import com.radwanalbunni.automation.ui.components.AutomationExerciseOverlayHandler;
+import com.radwanalbunni.automation.ui.components.OverlayHandler;
 import com.radwanalbunni.automation.ui.utils.WaitUtils;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -18,13 +18,13 @@ public class BasePage {
 
     protected final WebDriver driver;
     protected final WaitUtils waitUtils;
-    private final AutomationExerciseOverlayHandler overlays;
+    private final OverlayHandler overlays;
     protected static final Logger log = LogManager.getLogger(BasePage.class);
 
     public BasePage() {
         this.driver = DriverFactory.getDriver();
         this.waitUtils = new WaitUtils(driver, ConfigReader.getInstance().getExplicitWait());
-        this.overlays = new AutomationExerciseOverlayHandler(driver);
+        this.overlays = OverlayHandler.forSite(driver);
     }
 
     public void click(By locator) {

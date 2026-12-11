@@ -5,12 +5,35 @@ import io.restassured.response.Response;
 import io.restassured.specification.RequestSpecification;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import java.util.function.Supplier;
 
 import static io.restassured.RestAssured.given;
 
 public class ApiClientBase {
 
     protected final Logger log = LogManager.getLogger(getClass());
+
+    /** Opt in only for requests whose endpoint contract makes replay safe. */
+    protected Response retrySafeRequest(Supplier<Response> request) {
+        Response response = request.get();
+        if (response.getStatusCode() == 503) {
+            String message = "HTTP 503 received for a replay-safe request; waiting 30 seconds before one retry.";
+            log.warn("[API recovery] {}", message);
+            AllureAttachments.attachText("API recovery", message);
+            waitBeforeRetry();
+            response = request.get();
+        }
+        return response;
+    }
+
+    protected void waitBeforeRetry() {
+        try {
+            Thread.sleep(30_000);
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("API recovery wait interrupted", exception);
+        }
+    }
 
     protected Response post(RequestSpecification spec, String endpoint) {
         log.info("[API] POST -> {}", endpoint);

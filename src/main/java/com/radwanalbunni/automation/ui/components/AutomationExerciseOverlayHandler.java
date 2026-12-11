@@ -13,7 +13,7 @@ import org.openqa.selenium.support.ui.WebDriverWait;
 
 import java.time.Duration;
 
-public final class AutomationExerciseOverlayHandler {
+public final class AutomationExerciseOverlayHandler implements OverlayHandler {
 
     private static final Logger log = LogManager.getLogger(AutomationExerciseOverlayHandler.class);
     private static final By SURVEY_CLOSE = By.xpath(

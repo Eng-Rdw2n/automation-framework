@@ -18,12 +18,12 @@ public class AccountClient extends ApiClientBase {
         log.info("[API] Verify login | email: {}", SensitiveDataMasker.maskEmail(user.getEmail()));
         attachAccountRequest("POST", Endpoints.VERIFY_LOGIN, user.getEmail(), true);
 
-        Response response = post(
+        Response response = retrySafeRequest(() -> post(
                 RequestSpecs.getSpec()
                         .formParam("email", user.getEmail())
                         .formParam("password", user.getPassword()),
                 Endpoints.VERIFY_LOGIN
-        );
+        ));
         return ResponseParser.parse(response, ApiMessageResponse.class, ApiMessageResponse::setHttpStatus);
     }
 
@@ -31,10 +31,10 @@ public class AccountClient extends ApiClientBase {
         log.info("[API] Verify login without email");
         AllureAttachments.attachText("Request", "POST /api/verifyLogin | email parameter omitted");
 
-        Response response = post(
+        Response response = retrySafeRequest(() -> post(
                 RequestSpecs.getSpec().formParam("password", user.getPassword()),
                 Endpoints.VERIFY_LOGIN
-        );
+        ));
         return ResponseParser.parse(response, ApiMessageResponse.class, ApiMessageResponse::setHttpStatus);
     }
 
@@ -42,17 +42,17 @@ public class AccountClient extends ApiClientBase {
         log.info("[API] Verify login without password");
         AllureAttachments.attachText("Request", "POST /api/verifyLogin | password parameter omitted");
 
-        Response response = post(
+        Response response = retrySafeRequest(() -> post(
                 RequestSpecs.getSpec().formParam("email", user.getEmail()),
                 Endpoints.VERIFY_LOGIN
-        );
+        ));
         return ResponseParser.parse(response, ApiMessageResponse.class, ApiMessageResponse::setHttpStatus);
     }
 
     public ApiMessageResponse deleteVerifyLogin() {
         log.info("[API] Reject unsupported DELETE to verify login");
         AllureAttachments.attachText("Request", "DELETE /api/verifyLogin");
-        return ResponseParser.parse(delete(RequestSpecs.getSpec(), Endpoints.VERIFY_LOGIN), ApiMessageResponse.class, ApiMessageResponse::setHttpStatus);
+        return ResponseParser.parse(retrySafeRequest(() -> delete(RequestSpecs.getSpec(), Endpoints.VERIFY_LOGIN)), ApiMessageResponse.class, ApiMessageResponse::setHttpStatus);
     }
 
     public ApiMessageResponse createAccount(RegistrationDataModel data) {
