@@ -8,6 +8,13 @@
         <listener class-name="com.radwanalbunni.automation.core.listeners.AnnotationTransformer"/>
     </listeners>
 
+    <!-- Keep the deliberate setup failure in its own TestNG execution context. -->
+    <test name="Configuration Failure Evidence">
+        <classes>
+            <class name="com.radwanalbunni.tests.validation.ConfigurationFailureValidationTest"/>
+        </classes>
+    </test>
+
     <test name="Retry, Capture, and Failure Classification">
 
         <classes>

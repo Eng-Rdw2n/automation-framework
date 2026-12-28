@@ -16,7 +16,7 @@ The framework provides the following capabilities:
 - **Separate UI and API layers:** Page Objects and flows cover the UI; REST Assured clients and typed models cover the API. Tests check HTTP status and body `responseCode` separately.
 - **Browser and environment configuration:** Chrome and Firefox are supported. QA is active, with a structure for adding other environments.
 - **Controlled parallel execution:** Suites limit concurrency; each UI thread owns its browser and download folder.
-- **Isolated test data:** Stateful tests create and clean up temporary accounts through the API.
+- **Isolated test data:** Stateful tests create temporary accounts through the API and attempt cleanup, reporting unconfirmed deletion.
 - **Failure handling and evidence:** Selective retries handle temporary failures. Allure shows attempts, screenshots, logs, and failure details.
 - **Readable test output:** Log4j2 and shared UI/API assertions make failures easier to diagnose.
 - **Containerized execution:** Docker runs headless Chromium suites in a consistent environment.
@@ -112,6 +112,7 @@ The framework separates UI and API concerns while sharing configuration, data pr
 │   │       ├── BUG-002-empty-checkout.png
 │   │       └── BUG-002-order-confirmation.png
 │   ├── ci-reporting.md
+│   ├── evidence/ (selected execution screenshots)
 │   ├── images/use-case-diagram.png
 │   ├── system-analysis.md
 │   ├── test-cases.md
@@ -191,7 +192,8 @@ The framework separates UI and API concerns while sharing configuration, data pr
 │   │       ├── components/
 │   │       │   ├── AutomationExerciseOverlayHandler.java
 │   │       │   ├── Footer.java
-│   │       │   └── Header.java
+│   │       │   ├── Header.java
+│   │       │   └── OverlayHandler.java
 │   │       ├── flows/CheckoutFlow.java
 │   │       ├── pages/
 │   │       │   ├── AccountPage.java
@@ -245,7 +247,9 @@ The framework separates UI and API concerns while sharing configuration, data pr
 │       │   ├── ReviewUiTest.java
 │       │   ├── SearchUiTest.java
 │       │   └── SubscriptionUiTest.java
-│       └── validation/FrameworkValidationTest.java
+│       └── validation/
+│           ├── ConfigurationFailureValidationTest.java
+│           └── FrameworkValidationTest.java
 └── suites/
     ├── api-regression.xml
     ├── framework-validation.xml
@@ -267,21 +271,23 @@ Each failed attempt passes through `FailureClassifier`. `RetryAnalyzer` retries 
                     └─────────┬──────────┘
                               ↓
                     ┌────────────────────┐
-                    │ Classify failure   │
-                    └─────────┬──────────┘
-                     ┌────────┴────────────┐
-                     │                     │
-       Permanent or test failure       Known temporary failure
-                     │                     ↓
-                     │             ┌──────────────────┐
-                     │             │ Retries left?    │←────────────────────────┐
-                     │             └────────┬─────────┘                         │
-                     │                no    │   yes                             │
-                     └──────────┐  ┌────────┘    └──────────┐                  │
-                                ↓  ↓                        ↓                  │
-                         ┌─────────────────┐        ┌─────────────┐            │
-                         │ Final failure   │        │ Run again ↺ │────────────┘
-                         └────────┬────────┘        └─────────────┘
+                    │ Classify failure   │←─────────────────────────────────┐
+                    └─────────┬──────────┘                                  │
+                     ┌────────┴────────────┐                                │
+                     │                     │                                │
+       Permanent or test failure       Known temporary failure              │
+                     │                     ↓                                │
+                     │             ┌──────────────────┐                     │
+                     │             │ Retries left?    │                     │
+                     │             └────────┬─────────┘                     │
+                     │                no    │   yes                         │
+                     └──────────┐  ┌────────┘    └──────────┐               │
+                                ↓  ↓                        ↓               │
+                         ┌─────────────────┐        ┌─────────────┐         │
+                         │ Final failure   │        │ Run again ↺ │         │
+                         └────────┬────────┘        └──────┬──────┘         │
+                                  │                        ├─ Failed ───────┘
+                                  │                        └─ Passed → End
                                   ↓
                  Screenshot + log attached; Allure displays retries
 ```
@@ -338,7 +344,7 @@ UI test:      Thread 1 → Browser 1     Thread 2 → Browser 2
 API test:     Thread 1 → Request 1     Thread 2 → Request 2
 ```
 
-Each active UI thread owns its WebDriver and download location. Tests that change account or cart state use isolated accounts and clean them up afterward, so parallel tests do not share that state.
+Each active UI thread owns its WebDriver and download location. Stateful cart and checkout scenarios use isolated accounts to avoid sharing state. Cleanup attempts to delete temporary accounts and reports when deletion cannot be confirmed.
 
 The thread count can be increased when the test runner has enough CPU and memory and the target application or API can handle more concurrent traffic. Increase it gradually and monitor run time and failures: more threads do not always mean a faster or more stable run.
 
@@ -468,18 +474,82 @@ Raw Allure results, TestNG output, logs, screenshots, and downloads are generate
 
 ## 7. Framework Verification and Evidence
 
-This section will present final execution evidence after the local suites and CI workflow have been verified. It will include a small set of readable screenshots rather than generated report folders committed to the repository.
+Selected screenshots demonstrate framework behavior. Generated report folders are not committed to the repository.
 
-Planned evidence:
+### CI Execution and Report Delivery
 
-- A successful smoke or regression-suite overview.
-- Parallel execution visible in the Allure timeline.
-- A controlled framework-validation failure with its classification, screenshot, and test log.
-- A retried test showing its attempts in the Allure Retries tab.
-- A successful GitHub Actions workflow and published report link.
-- Verified stakeholder report delivery after CI is implemented.
+The captured full-regression run completed with **54 passed, 0 failed, 0 broken, and 0 skipped**. The workflow published the report, saved its history, and delivered an email summary containing the test counts and report links.
 
-Until that evidence is captured, the commands in the previous section are the reproducible way to verify the framework locally.
+- [View the successful GitHub Actions run](https://github.com/Eng-Rdw2n/automation-framework/actions/runs/49038082877).
+- [Open the latest published Allure report](https://eng-rdw2n.github.io/automation-framework/). This link updates when a new report is published; it is not a permanent snapshot of the captured run.
+
+Allure's per-test History view links retained results across runs. Smoke and full regression maintain separate histories. Full regression runs the API and UI blocks sequentially; this evidence does not demonstrate parallel execution.
+
+[![Full regression report showing 54 passed tests](docs/evidence/allure-overview.png)](docs/evidence/allure-overview.png)
+
+<details>
+<summary>View the successful workflow, test history, and received email</summary>
+
+**GitHub Actions:** The captured workflow completed its test, history, preparation, publication, and notification jobs successfully.
+
+[![Successful GitHub Actions workflow](docs/evidence/ci-full-regression.png)](docs/evidence/ci-full-regression.png)
+
+**Per-test history:** A captured History view shows retained results for account deletion across multiple executions. Screenshots were captured at different times and are not all from a single report snapshot.
+
+[![Account-deletion test history across retained runs](docs/evidence/test-history.png)](docs/evidence/test-history.png)
+
+**Received stakeholder email:** The message confirms delivery of the full-regression summary, test counts, and report and workflow links. Personal mailbox details are hidden in the supplied screenshot.
+
+<a href="docs/evidence/stakeholder-email.jpg"><img src="docs/evidence/stakeholder-email.jpg" alt="Received full-regression result email" width="320"></a>
+
+</details>
+
+### Framework Validation
+
+The [framework-validation suite](suites/framework-validation.xml) deliberately triggers failures to demonstrate retry decisions, failure classification, and evidence capture. Red and yellow results below are intentional; they are not application regression results. These examples cover selected framework checks, not every recovery feature.
+
+The suite view below also shows `testPassAfterTwoRetries` passing after two earlier attempts.
+
+[![Framework validation suite and successful recovery after two retries](docs/evidence/validation-suite-and-retries.png)](docs/evidence/validation-suite-and-retries.png)
+
+<details>
+<summary>Inspect failure classification and retry-limit evidence</summary>
+
+**Intentional assertion failure:** The report shows the `ASSERTION_FAILURE` classification, execution log, and screenshot attachment. This case runs once without retrying.
+
+[![Intentional assertion failure with classification and log](docs/evidence/validation-assertion-failure.png)](docs/evidence/validation-assertion-failure.png)
+
+**Retry limit reached:** The final attempt records `RETRYABLE_INFRASTRUCTURE`, the exhausted retry limit, and failure evidence attachments.
+
+[![Final failure after the retry limit with classification and log](docs/evidence/validation-retry-limit.png)](docs/evidence/validation-retry-limit.png)
+
+</details>
+
+### Recovery from Website Issues
+
+<details>
+<summary>Inspect advertisement recovery logs</summary>
+
+Lines 28–31 show detection of a blocking advertisement, removal of its full-screen cover, one retry of the intercepted click, and a successful click on Products. This records action-level recovery within the test.
+
+[![Advertisement removal followed by a successful click](docs/evidence/ad-recovery.png)](docs/evidence/ad-recovery.png)
+
+</details>
+
+<details>
+<summary>Inspect overload waiting and successful recovery</summary>
+
+**Second attempt — overload detected:** At 12:15:11 the framework detected the overload page. It waited 30 seconds and scheduled retry 2/2 at 12:15:41. This excerpt omits the stack trace for readability; the yellow bracket highlights the recovery decision.
+
+[![Overload detected followed by a 30-second wait and retry scheduling](docs/evidence/overload-wait-and-retry.png)](docs/evidence/overload-wait-and-retry.png)
+
+**Third attempt — passed:** The next attempt started at 12:15:43 and passed at 12:15:44. The green bracket highlights the successful result. These screenshots show separate attempts of the same test, not one continuous attempt.
+
+[![The next search-test attempt completes successfully](docs/evidence/overload-recovery-success.png)](docs/evidence/overload-recovery-success.png)
+
+</details>
+
+The commands in the previous section reproduce the local validation checks.
 
 ## 8. Future Work
 

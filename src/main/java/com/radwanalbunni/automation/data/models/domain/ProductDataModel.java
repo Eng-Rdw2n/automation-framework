@@ -68,4 +68,9 @@ public class ProductDataModel {
     public void setBrand(String brand) {
         this.brand = brand;
     }
+
+    @Override
+    public String toString() {
+        return name != null ? name : id;
+    }
 }

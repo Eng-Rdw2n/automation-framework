@@ -44,7 +44,7 @@ This strategy covers automated UI and API testing. The separate sample manual te
 - Shared users, products, and payment cards are stored separately from feature scenarios to reduce duplication.
 - Dynamic values such as unique emails are processed at runtime.
 - Cart and checkout tests create isolated temporary users through the API. This prevents tests from sharing cart or order state and supports safe parallel execution.
-- Test-created accounts are deleted after use to keep the public sandbox clean.
+- Cleanup attempts to delete test-created accounts after use. Unconfirmed deletion is reported; account removal is not guaranteed during sandbox outages.
 
 ## 5. Environments and Browsers
 
@@ -66,7 +66,10 @@ Future environments require both a configuration file and a matching test-data f
 
 ## 7. Failure Handling and Evidence
 
-- Retryable failures include Selenium timeouts, stale elements, and temporary connection failures. Retries stop after the configured limit.
+- Retryable failures include Selenium timeouts, stale elements, intercepted clicks, and temporary connection failures. When the public site shows its `queue full` page, an allowed retry waits 30 seconds; one additional recovery attempt is possible after the normal retry limit. The overload page alone does not make a failure retryable.
+- When an advertisement or survey blocks a page action, the site-specific handler tries to close a recognized overlay and repeats that action once before normal test-level retry handling applies.
+- Selected replay-safe API requests retry once after a 30-second wait when the server returns HTTP 503; both responses remain available as API evidence. Account creation, update, and deletion requests are excluded from this general retry policy.
+- Temporary account creation and cleanup handle HTTP 503 separately: wait 30 seconds and check account existence before retrying the operation, at most once. Unconfirmed creation fails setup. Persistent HTTP 503 during cleanup produces a warning and Allure evidence without changing the test result; other exceptions propagate.
 - Assertion failures and missing-element failures (`NoSuchElementException`) are not retried.
 - Failed UI tests capture a browser screenshot before the driver is closed.
 - Test logs, API evidence, environment details, and retry attempts are available in Allure results.

@@ -17,7 +17,6 @@ import org.openqa.selenium.StaleElementReferenceException;
 import org.openqa.selenium.TimeoutException;
 import org.openqa.selenium.WebDriverException;
 import org.testng.Assert;
-import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.BeforeSuite;
 import org.testng.annotations.Test;
 
@@ -35,18 +34,6 @@ public class FrameworkValidationTest extends UiBaseTest {
     public void resetRetryDemonstrationState() {
         flakyCounter1 = 0;
         flakyCounter2 = 0;
-    }
-
-    @BeforeMethod(alwaysRun = true, onlyForGroups = "configurationFailure")
-    public void failConfigurationForEvidence() {
-        throw new IllegalStateException();
-    }
-
-    @Test(groups = "configurationFailure")
-    @Story("Capture evidence when test setup fails")
-    @Description("Verify configuration failures preserve framework logs and browser evidence")
-    @Severity(SeverityLevel.NORMAL)
-    public void testConfigurationFailureEvidence() {
     }
 
     @Test
